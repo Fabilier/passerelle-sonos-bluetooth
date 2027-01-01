@@ -236,7 +236,8 @@ class Enceinte(threading.Thread):
     def __init__(self):
         super().__init__(daemon=True)
         self.veut, self.reveil, self.fin = False, threading.Event(), False
-        self.actif = False        # nous avons lance la lecture
+        self.actif = False        # nous avons lance la lecture, ou essaye : il faudra arreter
+        self.pris = False         # l'enceinte a accepte notre flux
         self.cede = False         # une autre app a pris l'enceinte : attendre la prochaine lecture du telephone
         self.echecs, self.attente_depuis = 0, None
         self.volume = None        # volume demande par le telephone, pas encore transmis
@@ -264,6 +265,7 @@ class Enceinte(threading.Thread):
         capture.demarre()
         self.actif = True
         soap("SetAVTransportURI", CurrentURI=f"{SCHEMA}://{PI}:{PORT}/flux-{int(time.time())}.{FORMAT}", CurrentURIMetaData=META)
+        self.pris = True
         soap("Play", Speed=1)
         self.attente_depuis = time.monotonic()
         log.info("lecture lancee sur l'enceinte")
@@ -279,13 +281,13 @@ class Enceinte(threading.Thread):
                     time.sleep(0.05)
         finally:
             capture.arrete()      # ferme aussi le flux : l'enceinte s'arrete meme sans reponse
-        self.actif = False
+        self.actif = self.pris = False
 
     def surveille(self):
         if not self.a_nous():
             log.info("une autre source a pris l'enceinte : je la laisse")
             capture.arrete()
-            self.actif, self.cede = False, True
+            self.actif, self.pris, self.cede = False, False, True
             return
         etat = soap("GetTransportInfo")["CurrentTransportState"]
         if etat == "PLAYING":
@@ -306,10 +308,17 @@ class Enceinte(threading.Thread):
             self.cede = False
             if self.actif:
                 self.stoppe()
-        elif self.actif:
+        elif self.pris:
             self.surveille()
         elif not self.cede:
             self.lance()
+
+    def termine(self):
+        """Arret du service : laisser le fil arreter l'enceinte proprement avant de quitter."""
+        self.demande(False)
+        self.fin = True
+        self.reveil.set()
+        self.join(10)
 
     def run(self):
         while not self.fin:
@@ -322,6 +331,11 @@ class Enceinte(threading.Thread):
                 log.warning("enceinte injoignable ou refus (%s) : nouvel essai dans %d s", e, pause)
             self.reveil.wait(pause)
             self.reveil.clear()
+        if self.actif:
+            try:
+                self.stoppe()
+            except (OSError, KeyError) as e:
+                log.warning("arret de l'enceinte impossible (%s)", e)
 
 
 # --- Suivi Bluetooth ----------------------------------------------------------------
@@ -447,10 +461,7 @@ def main():
     Bluetooth(enceinte)
     log.info("pret : %s:%d -> %s", PI, PORT, SONOS)
     boucle.run()
-    enceinte.fin = True
-    enceinte.demande(False)
-    enceinte.reveil.set()
-    enceinte.join(8)
+    enceinte.termine()
 
 
 if __name__ == "__main__":

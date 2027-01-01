@@ -61,9 +61,6 @@ Si l'enceinte se fige en WAV, la débrancher 10 secondes et passer en MP3.
 | Son sur aucune sortie, service arrêté | Normal : le son Bluetooth ne va jamais sur la prise casque du Pi |
 
 ## Limites connues
-- Si l'enceinte ne répond pas au moment où la lecture démarre, la passerelle croit qu'une autre app l'utilise et n'insiste pas :
-  faire pause, puis lecture.
-- Arrêter ou relancer le service pendant la musique coupe le flux sans prévenir l'enceinte. Mettre d'abord en pause.
 - Jamais essayés : vraie perte de signal Bluetooth, plus de 3 h 20 de lecture d'affilée, WirePlumber 0.5 et plus, groupes d'enceintes.
 
 ## Sécurité

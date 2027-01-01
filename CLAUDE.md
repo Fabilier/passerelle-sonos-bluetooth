@@ -23,6 +23,9 @@ Objectif : Deezer (Android) > Bluetooth A2DP > ce Pi > HTTP local > Play:3, tout
   apres une perte de signal. BlueZ a son propre rappel apres une perte de signal (`ReconnectAttempts`, section Policy de
   `/etc/bluetooth/main.conf`) : mis a 0 sur ce Pi avec l'accord de l'utilisateur, original garde dans `main.conf.avant-passerelle`.
 
+- `Enceinte.actif` = il y a quelque chose a arreter ; `Enceinte.pris` = l'enceinte a accepte notre flux. Un depart refuse est retente, jamais pris pour une autre app.
+- A l'arret du service, `Enceinte.termine` envoie Stop avant de quitter ; `KillMode=mixed` laisse la capture vivre jusque-la.
+
 ## Architecture
 - `passerelle.py` : service utilisateur systemd. BlueZ (D-Bus) > decision lecture/pause > commandes UPnP. Serveur HTTP en IPv4 locale, reponse 403 sauf a la Play:3.
 - `appairer.py` : ouvre l'appairage 3 min au plus. Retirer l'agent AVANT Pairable=false, sinon BlueZ rouvre.
@@ -44,13 +47,9 @@ Objectif : Deezer (Android) > Bluetooth A2DP > ce Pi > HTTP local > Play:3, tout
 - Rien n'est valide sur l'enceinte sans le retour de l'utilisateur.
 
 ## Tests
-- `python3 essais/test_fausse_enceinte.py` : logique, sans son ni vraie enceinte. 9 tests OK. `FORMAT=wav` devant pour tester le WAV. Ne reproduit pas le blocage.
+- `python3 essais/test_fausse_enceinte.py` : logique, sans son ni vraie enceinte. 12 tests OK. `FORMAT=wav` devant pour tester le WAV. Ne reproduit pas le blocage.
 - `python3 essais/test_deux_telephones.py` : regle « le dernier gagne », avec de faux telephones. 13 tests OK.
 - `essais/essai_flux.py IP_SONOS IP_PI [--etat]` : vraie enceinte ; `--etat` est en lecture seule.
-
-## Defauts connus, non corriges
-- `Enceinte.lance` met `actif` avant la reussite de SetAVTransportURI : si elle echoue, `surveille` voit l'ancienne adresse et passe en `cede`.
-- `main` met `fin` avant `demande(False)` : a l'arret du service, `stoppe` n'est pas appele et l'enceinte ne recoit pas Stop.
 
 ## Essais faits et restants
 - Etape 6 (un essai a la fois, retour de l'utilisateur obligatoire) :
@@ -62,6 +61,7 @@ Objectif : Deezer (Android) > Bluetooth A2DP > ce Pi > HTTP local > Play:3, tout
   Appairage et volume : valides aux etapes 3 et 5.
 
 Deux telephones Android reels, regle « le dernier gagne » et volume : VALIDE (2027-01-01).
+Relance du service en pleine lecture : Stop recu par l'enceinte, son revenu seul en 4 s : VALIDE (2027-01-01). Depart refuse par l'enceinte : teste seulement avec la fausse enceinte.
 
 Jamais testes : perte de signal reelle, lecture de plus de 3 h 20 d'affilee (limite de taille du flux WAV),
 attente du reseau par `main()` lors d'un vrai demarrage (ajoutee apres le redemarrage ; testee avec une adresse absente).
