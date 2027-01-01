@@ -39,7 +39,7 @@ class S(BaseHTTPRequestHandler):
 def ok(nom, c):
     print("OK " if c else "ECHEC", nom); global bilan; bilan &= bool(c)
 bilan = True
-p.Capture.noeud = staticmethod(lambda: None)     # aucun son : le serveur doit envoyer du silence
+p.Capture.noeud = staticmethod(lambda source: None)     # aucun son : le serveur doit envoyer du silence
 for port, h in ((1400, S), (PORT, p.Flux)):
     s = ThreadingHTTPServer((IP, port), h); s.daemon_threads = True; threading.Thread(target=s.serve_forever, daemon=True).start()
 e = p.Enceinte(); e.start()
