@@ -8,7 +8,7 @@ Objectif : Deezer (Android) > Bluetooth A2DP > ce Pi > HTTP local > Play:3, tout
 - Valide a l'oreille par l'utilisateur : bips de l'etape 2, Deezer en MP3 puis en WAV par le service, son continu et net (2027-01-01).
 - WAV : la Play:3 s'etait figee deux fois (port 1400 muet, puis file d'attente perdue) avec un flux sans
   taille annoncee. Avec Content-Length et tailles coherentes : 16 demarrages sur 16 et coupure reseau OK. Cause probable, non prouvee.
-- Etape 5 faite : 22 reglages sur 22 transmis en 0,2 s au plus, avec les boutons du telephone. `VOLUME_MAX=40` choisi par l'utilisateur ; 8 = ambiance.
+- Etape 5 faite : 22 reglages sur 22 transmis en 0,2 s au plus, avec les boutons du telephone. `VOLUME_MAX=50` choisi par l'utilisateur (40 par defaut dans l'installeur) ; 8 = ambiance.
 - Avant tout essai risque : sauver le CONTENU de la file Sonos, pas seulement sa position.
 
 ## Choix
@@ -17,6 +17,8 @@ Objectif : Deezer (Android) > Bluetooth A2DP > ce Pi > HTTP local > Play:3, tout
 - PAUSE_S=2 : Deezer annonce ~1,5 s de pause entre deux titres ; plus court, chaque titre relancerait l'enceinte.
 - Volume : a la connexion le telephone annonce 127 avant sa vraie valeur ; `Volume.recoit` prend la premiere autre valeur comme
   repere sans l'appliquer, et ignore un saut direct a 127. Sens unique telephone > enceinte.
+- Deux telephones : le dernier qui lance la lecture gagne (choix de l'utilisateur). `Bluetooth.donne` change la source, `Capture.suit`
+  vise le noeud par `api.bluez5.address`, l'autre recoit Pause par AVRCP. S'il la refuse, il reprend quand le premier s'arrete.
 - Depart volontaire ou perte de signal : le telephone ferme le son 0,2 a 2,3 s avant la liaison quand c'est volontaire.
   Ecart sous 0,1 s = perte de signal = le Pi rappelle le telephone. Hypothese pour la perte de signal, non observee.
 - Apres un rappel, le Pi n'envoie pas « lecture » : Android laisse Deezer en pause.
@@ -43,6 +45,7 @@ Objectif : Deezer (Android) > Bluetooth A2DP > ce Pi > HTTP local > Play:3, tout
 
 ## Tests
 - `python3 essais/test_fausse_enceinte.py` : logique, sans son ni vraie enceinte. 9 tests OK. `FORMAT=wav` devant pour tester le WAV. Ne reproduit pas le blocage.
+- `python3 essais/test_deux_telephones.py` : regle « le dernier gagne », avec de faux telephones. 14 tests OK.
 - `essais/essai_flux.py IP_SONOS IP_PI [--etat]` : vraie enceinte ; `--etat` est en lecture seule.
 
 ## Defauts connus, non corriges
@@ -58,6 +61,8 @@ Objectif : Deezer (Android) > Bluetooth A2DP > ce Pi > HTTP local > Play:3, tout
   4. 30 minutes sans coupure : VALIDE (0 interruption mesuree, confirme par l'utilisateur)
   5. Redemarrage du Pi : VALIDE, service et telephone revenus seuls en 8 s, Deezer entendu ensuite
   Appairage et volume : valides aux etapes 3 et 5.
+
+Deux telephones Android reels, regle « le dernier gagne » et volume : VALIDE (2027-01-01).
 
 Jamais testes : perte de signal reelle, lecture de plus de 3 h 20 d'affilee (limite de taille du flux WAV),
 attente du reseau par `main()` lors d'un vrai demarrage (ajoutee apres le redemarrage ; testee avec une adresse absente).

@@ -34,15 +34,24 @@ class Capture:
     def __init__(self):
         self.clients, self.verrou = set(), threading.Lock()
         self.actif, self.proc, self.fil = False, None, None
+        self.source = None                 # adresse du telephone a ecouter
         self.perdu = self.comble = 0       # octets jetes, octets de silence ajoutes
 
     @staticmethod
-    def noeud():
+    def noeud(source):
         for o in json.loads(subprocess.check_output(["pw-dump"], timeout=5)):
-            nom = str(((o.get("info") or {}).get("props") or {}).get("node.name", ""))
-            if nom.startswith("bluez_input."):
+            props = (o.get("info") or {}).get("props") or {}
+            nom = str(props.get("node.name", ""))
+            if nom.startswith("bluez_input.") and source in (None, props.get("api.bluez5.address")):
                 return nom
         return None
+
+    def suit(self, source):
+        """Change de telephone : la capture en cours s'arrete, la boucle reprend sur le nouveau."""
+        if source != self.source:
+            self.source = source
+            if self.proc:
+                self.proc.terminate()
 
     def demarre(self):
         if not self.actif:
@@ -60,15 +69,16 @@ class Capture:
     def _boucle(self):
         while self.actif:
             try:
-                nom = self.noeud()
+                source = self.source
+                nom = self.noeud(source)
                 if nom:
-                    self._lit(nom)
+                    self._lit(nom, source)
             except (OSError, ValueError, subprocess.SubprocessError) as e:
                 log.warning("capture : %s", e)
             if self.actif:
                 time.sleep(0.5)
 
-    def _lit(self, nom):
+    def _lit(self, nom, source):
         log.info("capture de %s", nom)
         self.proc = p = subprocess.Popen(
             ["pw-record", "--target", nom, "-P", "{ node.dont-reconnect = true node.name = passerelle-sonos }",
@@ -76,7 +86,7 @@ class Capture:
             stdout=subprocess.PIPE)
         reste = b""
         try:
-            while self.actif and (bloc := p.stdout.read1(16384)):
+            while self.actif and source == self.source and (bloc := p.stdout.read1(16384)):
                 bloc = reste + bloc
                 n = len(bloc) // 4 * 4         # jamais d'echantillon coupe en deux
                 bloc, reste = bloc[:n], bloc[n:]
@@ -204,17 +214,20 @@ class Volume:
     """Traduit le volume du telephone (AVRCP, 0 a 127) en volume Sonos, seulement sur un vrai reglage."""
 
     def __init__(self):
-        self.liaison = self.connu = None
+        self.connus = {}                       # un repere par liaison : deux telephones ne se melangent pas
+
+    def oublie(self, presentes):
+        self.connus = {k: v for k, v in self.connus.items() if k in presentes}
 
     def recoit(self, liaison, brut):
-        if liaison != self.liaison:            # nouvelle connexion : repartir de zero
-            self.liaison, self.connu = liaison, None
-        if self.connu is None:                 # 127 est annonce par defaut avant la vraie valeur, qui sert de repere
-            self.connu = brut if brut != 127 else None
+        connu = self.connus.get(liaison)
+        if connu is None:                      # 127 est annonce par defaut avant la vraie valeur, qui sert de repere
+            if brut != 127:
+                self.connus[liaison] = brut
             return None
-        if brut == self.connu or (brut == 127 and self.connu < 100):   # saut direct au maximum : suspect, ignore
+        if brut == connu or (brut == 127 and connu < 100):   # saut direct au maximum : suspect, ignore
             return None
-        self.connu = brut
+        self.connus[liaison] = brut
         return round(brut * VOLUME_MAX / 127)
 
 
@@ -238,6 +251,11 @@ class Enceinte(threading.Thread):
             log.info("telephone : %s", "lecture" if veut else "pause ou arret")
             self.veut = veut
             self.reveil.set()
+
+    def nouvelle_source(self):
+        """Un autre telephone lance la lecture : reprendre l'enceinte meme si on l'avait cedee."""
+        self.cede = False
+        self.reveil.set()
 
     @staticmethod
     def a_nous():
@@ -314,7 +332,9 @@ class Bluetooth:
         self.bus = dbus.SystemBus()
         self.volume = Volume()
         self.connectes, self.plan, self.decision = set(), [], None
-        self.flux, self.fin_flux = False, -99         # son en cours, et instant ou il s'est arrete
+        self.flux, self.fin_flux = set(), {}          # telephones qui envoient du son, et instant de leur arret
+        self.joueurs, self.source = set(), None       # telephones en lecture, et celui qui a l'enceinte
+        self.tour = 0
         self.bus.add_signal_receiver(self.change, "PropertiesChanged", PROPS, "org.bluez")
         for s in ("InterfacesAdded", "InterfacesRemoved"):
             self.bus.add_signal_receiver(lambda *a: self.evalue(), s, "org.freedesktop.DBus.ObjectManager", "org.bluez")
@@ -351,36 +371,46 @@ class Bluetooth:
 
     def evalue(self):
         objets = self.objets()
-        flux = any(i["org.bluez.MediaTransport1"].get("State") in ("active", "pending")
-                   for i in objets.values() if "org.bluez.MediaTransport1" in i)
-        for chemin, i in objets.items():
-            brut = i.get("org.bluez.MediaTransport1", {}).get("Volume")
-            if brut is not None:
-                cible = self.volume.recoit(str(chemin), int(brut))
-                if cible is not None:
+        liaisons = {str(c): i["org.bluez.MediaTransport1"] for c, i in objets.items() if "org.bluez.MediaTransport1" in i}
+        lecteurs = {str(c): i["org.bluez.MediaPlayer1"] for c, i in objets.items() if "org.bluez.MediaPlayer1" in i}
+        flux = {str(t["Device"]) for t in liaisons.values() if t.get("State") in ("active", "pending")}
+        joueurs = set()
+        for d in flux:
+            statuts = [s for s in (m.get("Status") for m in lecteurs.values() if m.get("Device") == d) if s]
+            if not statuts or any(s in ("playing", "forward-seek", "reverse-seek") for s in statuts):
+                joueurs.add(d)
+        nouveaux = joueurs - self.joueurs
+        self.joueurs = joueurs
+        if nouveaux - {self.source}:           # le dernier qui lance la lecture gagne
+            self.donne(min(nouveaux - {self.source}), lecteurs)
+            self.enceinte.nouvelle_source()
+        self.volume.oublie(liaisons)
+        for chemin, t in liaisons.items():
+            if t.get("Volume") is not None:
+                cible = self.volume.recoit(chemin, int(t["Volume"]))
+                if cible is not None and self.source in (None, t["Device"]):
                     self.enceinte.regle_volume(cible)
-        statuts = [i["org.bluez.MediaPlayer1"].get("Status") for i in objets.values() if "org.bluez.MediaPlayer1" in i]
-        statuts = [s for s in statuts if s]
-        joue = flux and (not statuts or any(s in ("playing", "forward-seek", "reverse-seek") for s in statuts))
-        if self.flux and not flux:
-            self.fin_flux = time.monotonic()
+        for d in self.flux - flux:
+            self.fin_flux[d] = time.monotonic()
         self.flux = flux
-        connectes = {c for c, i in objets.items() if i.get("org.bluez.Device1", {}).get("Connected")}
+        connectes = {str(c) for c, i in objets.items() if i.get("org.bluez.Device1", {}).get("Connected")}
         for c in connectes - self.connectes:
             log.info("telephone connecte")
             self.annule()
-        if self.connectes - connectes:
+        for c in self.connectes - connectes:
             log.info("telephone deconnecte")
             # Depart volontaire : le telephone ferme le son, puis la liaison 0,2 s plus tard au moins.
             # Perte de signal : tout tombe en meme temps. On ne rappelle le telephone que dans ce cas.
-            ecart = time.monotonic() - self.fin_flux
+            ecart = time.monotonic() - self.fin_flux.get(c, -99)
             if not connectes and ecart < 0.1:
                 log.info("signal perdu en pleine lecture (%.2f s) : je chercherai le telephone", ecart)
-                self.reconnecte((5, 15, 30, 60, 120, 300))
+                self.reconnecte((5, 15, 30, 60, 120, 300), c)
             else:
                 log.info("depart normal (%.2f s) : pas de reconnexion", ecart)
+            if c == self.source:
+                self.source = None
         self.connectes = connectes
-        if joue:
+        if self.source in joueurs:
             if self.decision:
                 GLib.source_remove(self.decision)
                 self.decision = None
@@ -389,9 +419,25 @@ class Bluetooth:
             self.decision = GLib.timeout_add_seconds(PAUSE, self.confirme_arret)
         return True
 
+    def donne(self, source, lecteurs):
+        """Donne l'enceinte a ce telephone et met les autres en pause."""
+        autres = self.joueurs - {source}
+        if autres:
+            log.info("un autre telephone prend l'enceinte")
+        self.source = source
+        capture.suit(source.rsplit("dev_", 1)[1].replace("_", ":"))
+        for chemin, m in lecteurs.items():
+            if m.get("Device") in autres and m.get("Status") == "playing":
+                dbus.Interface(self.bus.get_object("org.bluez", chemin), "org.bluez.MediaPlayer1").Pause(
+                    reply_handler=lambda: None,
+                    error_handler=lambda e: log.info("pause refusee par l'autre telephone (%s)", e.get_dbus_name()))
+
     def confirme_arret(self):
         self.decision = None
-        self.enceinte.demande(False)
+        if self.joueurs - {self.source}:       # l'autre joue encore (pause refusee) : il reprend l'enceinte
+            self.donne(min(self.joueurs - {self.source}), {})
+        else:
+            self.enceinte.demande(False)
         return False
 
     def annule(self):
@@ -399,21 +445,23 @@ class Bluetooth:
             GLib.source_remove(s)
         self.plan = []
 
-    def reconnecte(self, delais):
+    def reconnecte(self, delais, cible=None):
         self.annule()
-        self.plan = [GLib.timeout_add_seconds(d, self.tente) for d in delais]
+        self.plan = [GLib.timeout_add_seconds(d, self.tente, cible) for d in delais]
 
-    def tente(self):
+    def tente(self, cible=None):
+        """Rappelle le telephone perdu ou, au demarrage, chaque telephone connu a tour de role."""
         self.plan = self.plan[1:]
-        appareils = {c: i["org.bluez.Device1"] for c, i in self.objets().items() if "org.bluez.Device1" in i}
-        if not any(d.get("Connected") for d in appareils.values()):
-            for c, d in appareils.items():
-                if d.get("Paired") and d.get("Trusted") and A2DP_SOURCE in d.get("UUIDs", ()):
-                    log.info("tentative de reconnexion du telephone")
-                    dbus.Interface(self.bus.get_object("org.bluez", c), "org.bluez.Device1").ConnectProfile(
-                        A2DP_SOURCE, reply_handler=lambda: None, timeout=30,
-                        error_handler=lambda e: log.info("telephone absent (%s)", e.get_dbus_name()))
-                    break
+        appareils = {str(c): i["org.bluez.Device1"] for c, i in self.objets().items() if "org.bluez.Device1" in i}
+        connus = sorted(c for c, d in appareils.items() if d.get("Paired") and d.get("Trusted")
+                        and A2DP_SOURCE in d.get("UUIDs", ()) and cible in (None, c))
+        if connus and not any(d.get("Connected") for d in appareils.values()):
+            log.info("tentative de reconnexion du telephone")
+            dbus.Interface(self.bus.get_object("org.bluez", connus[self.tour % len(connus)]),
+                           "org.bluez.Device1").ConnectProfile(
+                A2DP_SOURCE, reply_handler=lambda: None, timeout=30,
+                error_handler=lambda e: log.info("telephone absent (%s)", e.get_dbus_name()))
+            self.tour += 1
         return False
 
 

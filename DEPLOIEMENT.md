@@ -76,7 +76,7 @@ Après une modification : `systemctl --user restart passerelle-sonos`.
 2. Comparer les deux codes. S'ils sont identiques, répondre `o` ici et accepter sur le téléphone.
 3. Désactiver « Appels téléphoniques » pour cet appareil.
 
-L'appairage se referme seul, au plus tard après 3 minutes. En cas de réinstallation, oublier d'abord l'ancien Pi sur le téléphone.
+L'appairage se referme seul, au plus tard après 3 minutes. Relancer la commande pour chaque téléphone à ajouter. En cas de réinstallation, oublier d'abord l'ancien Pi sur le téléphone.
 
 ## 6. Vérifier
 

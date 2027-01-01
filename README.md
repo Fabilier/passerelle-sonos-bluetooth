@@ -13,13 +13,15 @@ Le téléphone envoie le son au Pi en Bluetooth. Le Pi le transmet à la Play:3 
 1. Choisir le nom du Pi comme sortie Bluetooth du téléphone.
 2. Lancer un titre. Le son sort après 1 à 3 secondes.
 
-- Les boutons de volume du téléphone règlent la Play:3, de 0 au plafond `VOLUME_MAX` (40 sur 100), par pas de 1 ou 2.
+- Les boutons de volume du téléphone règlent la Play:3, de 0 au plafond `VOLUME_MAX` (40 sur 100 par défaut), par pas de 1 à 3.
   Le réglage va dans un seul sens : après un changement dans l'app Sonos, le premier appui ramène l'enceinte au niveau du téléphone.
 - La pause coupe l'enceinte en 3 secondes environ.
 - Un changement de titre s'entend avec moins d'une seconde de retard, plus le délai Bluetooth (environ 4 secondes en MP3).
 - Si une autre app prend l'enceinte, la passerelle la laisse jusqu'à la prochaine lecture sur le téléphone.
 - Après une perte de signal Bluetooth en pleine lecture, le Pi rappelle le téléphone, mais Android laisse Deezer en pause : appuyer sur lecture.
 - Après une déconnexion volontaire, le Pi laisse le téléphone tranquille. Il le rappelle seulement à son propre démarrage.
+- Deux téléphones peuvent être connectés : le dernier qui lance la lecture prend l'enceinte et l'autre est mis en pause.
+  Les boutons de volume suivent le téléphone qui joue. Changer de téléphone ne change pas le volume, le premier appui si.
 - La passerelle remplace la source en cours sur l'enceinte. Son volume ne change que par les boutons du téléphone.
 
 ## Installation
