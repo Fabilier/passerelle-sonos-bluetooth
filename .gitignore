@@ -1,0 +1,5 @@
+__pycache__/
+# Adresses de la maison : creees par installer.sh, jamais publiees.
+config/passerelle.env
+essais/etat_avant.json
+essais/resultat_*.txt
