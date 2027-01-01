@@ -1,0 +1,26 @@
+[Unit]
+Description=Passerelle Bluetooth vers Sonos
+After=pipewire.service wireplumber.service
+Wants=wireplumber.service
+StartLimitIntervalSec=0
+
+[Service]
+EnvironmentFile=@DOSSIER@/config/passerelle.env
+ExecStart=/usr/bin/python3 @DOSSIER@/passerelle.py
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+Restart=always
+RestartSec=5
+TimeoutStopSec=12
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallFilter=@system-service
+MemoryMax=200M
+TasksMax=64
+
+[Install]
+WantedBy=default.target
