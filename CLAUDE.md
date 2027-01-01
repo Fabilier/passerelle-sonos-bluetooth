@@ -19,9 +19,9 @@ Objectif : Deezer (Android) > Bluetooth A2DP > ce Pi > HTTP local > Play:3, tout
   repere sans l'appliquer, et ignore un saut direct a 127. Sens unique telephone > enceinte.
 - Deux telephones : le dernier qui lance la lecture gagne (choix de l'utilisateur). `Bluetooth.donne` change la source, `Capture.suit`
   vise le noeud par `api.bluez5.address`, l'autre recoit Pause par AVRCP. S'il la refuse, il reprend quand le premier s'arrete.
-- Depart volontaire ou perte de signal : le telephone ferme le son 0,2 a 2,3 s avant la liaison quand c'est volontaire.
-  Ecart sous 0,1 s = perte de signal = le Pi rappelle le telephone. Hypothese pour la perte de signal, non observee.
-- Apres un rappel, le Pi n'envoie pas « lecture » : Android laisse Deezer en pause.
+- La connexion vient toujours du telephone (choix de l'utilisateur, 2027-01-01) : `passerelle.py` n'appelle personne, ni au demarrage ni
+  apres une perte de signal. BlueZ a son propre rappel apres une perte de signal (`ReconnectAttempts`, section Policy de
+  `/etc/bluetooth/main.conf`) : mis a 0 sur ce Pi avec l'accord de l'utilisateur, original garde dans `main.conf.avant-passerelle`.
 
 ## Architecture
 - `passerelle.py` : service utilisateur systemd. BlueZ (D-Bus) > decision lecture/pause > commandes UPnP. Serveur HTTP en IPv4 locale, reponse 403 sauf a la Play:3.
@@ -45,7 +45,7 @@ Objectif : Deezer (Android) > Bluetooth A2DP > ce Pi > HTTP local > Play:3, tout
 
 ## Tests
 - `python3 essais/test_fausse_enceinte.py` : logique, sans son ni vraie enceinte. 9 tests OK. `FORMAT=wav` devant pour tester le WAV. Ne reproduit pas le blocage.
-- `python3 essais/test_deux_telephones.py` : regle « le dernier gagne », avec de faux telephones. 14 tests OK.
+- `python3 essais/test_deux_telephones.py` : regle « le dernier gagne », avec de faux telephones. 13 tests OK.
 - `essais/essai_flux.py IP_SONOS IP_PI [--etat]` : vraie enceinte ; `--etat` est en lecture seule.
 
 ## Defauts connus, non corriges
@@ -53,7 +53,6 @@ Objectif : Deezer (Android) > Bluetooth A2DP > ce Pi > HTTP local > Play:3, tout
 - `main` met `fin` avant `demande(False)` : a l'arret du service, `stoppe` n'est pas appele et l'enceinte ne recoit pas Stop.
 
 ## Essais faits et restants
-- Vraie perte de signal (telephone eloigne) : le Pi doit rappeler le telephone. Jamais observe.
 - Etape 6 (un essai a la fois, retour de l'utilisateur obligatoire) :
   1. Suivant, precedent, pause, lecture depuis Deezer : VALIDE (2027-01-01)
   2. Playlist privee : VALIDE

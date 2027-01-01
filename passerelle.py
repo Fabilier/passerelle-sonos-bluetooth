@@ -22,7 +22,6 @@ FORMAT = os.environ.get("FORMAT", "mp3")                    # mp3 (sur, ~4 s de 
 TYPE, SCHEMA = {"mp3": ("audio/mpeg", "x-rincon-mp3radio"), "wav": ("audio/wav", "http")}[FORMAT]
 TAILLE_WAV = 0x7FFFFFFF // 4 * 4 - 44   # environ 3 h 20 ; au-dela, le service relance la lecture
 DEBIT = 44100 * 4                     # octets par seconde, 16 bits stereo
-A2DP_SOURCE = "0000110a-0000-1000-8000-00805f9b34fb"
 PROPS = "org.freedesktop.DBus.Properties"
 log = logging.getLogger("passerelle")
 
@@ -331,10 +330,8 @@ class Bluetooth:
         self.enceinte = enceinte
         self.bus = dbus.SystemBus()
         self.volume = Volume()
-        self.connectes, self.plan, self.decision = set(), [], None
-        self.flux, self.fin_flux = set(), {}          # telephones qui envoient du son, et instant de leur arret
+        self.connectes, self.decision = set(), None
         self.joueurs, self.source = set(), None       # telephones en lecture, et celui qui a l'enceinte
-        self.tour = 0
         self.bus.add_signal_receiver(self.change, "PropertiesChanged", PROPS, "org.bluez")
         for s in ("InterfacesAdded", "InterfacesRemoved"):
             self.bus.add_signal_receiver(lambda *a: self.evalue(), s, "org.freedesktop.DBus.ObjectManager", "org.bluez")
@@ -342,7 +339,7 @@ class Bluetooth:
         GLib.timeout_add_seconds(5, self.evalue)           # filet de securite si un signal manque
 
     def bluez(self, proprio):
-        """BlueZ (re)demarre : fermer l'appairage, puis tenter de retrouver le telephone."""
+        """BlueZ (re)demarre : fermer l'appairage. Le Pi n'appelle jamais un telephone, c'est a lui de se connecter."""
         if proprio:
             GLib.timeout_add_seconds(3, self.prepare)
 
@@ -353,7 +350,6 @@ class Bluetooth:
                 for nom in ("Discoverable", "Pairable"):
                     if i["org.bluez.Adapter1"].get(nom):
                         p.Set("org.bluez.Adapter1", nom, False)
-        self.reconnecte((1, 15, 30, 60, 120))
         self.evalue()
         return False
 
@@ -390,23 +386,11 @@ class Bluetooth:
                 cible = self.volume.recoit(chemin, int(t["Volume"]))
                 if cible is not None and self.source in (None, t["Device"]):
                     self.enceinte.regle_volume(cible)
-        for d in self.flux - flux:
-            self.fin_flux[d] = time.monotonic()
-        self.flux = flux
         connectes = {str(c) for c, i in objets.items() if i.get("org.bluez.Device1", {}).get("Connected")}
         for c in connectes - self.connectes:
             log.info("telephone connecte")
-            self.annule()
         for c in self.connectes - connectes:
             log.info("telephone deconnecte")
-            # Depart volontaire : le telephone ferme le son, puis la liaison 0,2 s plus tard au moins.
-            # Perte de signal : tout tombe en meme temps. On ne rappelle le telephone que dans ce cas.
-            ecart = time.monotonic() - self.fin_flux.get(c, -99)
-            if not connectes and ecart < 0.1:
-                log.info("signal perdu en pleine lecture (%.2f s) : je chercherai le telephone", ecart)
-                self.reconnecte((5, 15, 30, 60, 120, 300), c)
-            else:
-                log.info("depart normal (%.2f s) : pas de reconnexion", ecart)
             if c == self.source:
                 self.source = None
         self.connectes = connectes
@@ -438,30 +422,6 @@ class Bluetooth:
             self.donne(min(self.joueurs - {self.source}), {})
         else:
             self.enceinte.demande(False)
-        return False
-
-    def annule(self):
-        for s in self.plan:
-            GLib.source_remove(s)
-        self.plan = []
-
-    def reconnecte(self, delais, cible=None):
-        self.annule()
-        self.plan = [GLib.timeout_add_seconds(d, self.tente, cible) for d in delais]
-
-    def tente(self, cible=None):
-        """Rappelle le telephone perdu ou, au demarrage, chaque telephone connu a tour de role."""
-        self.plan = self.plan[1:]
-        appareils = {str(c): i["org.bluez.Device1"] for c, i in self.objets().items() if "org.bluez.Device1" in i}
-        connus = sorted(c for c, d in appareils.items() if d.get("Paired") and d.get("Trusted")
-                        and A2DP_SOURCE in d.get("UUIDs", ()) and cible in (None, c))
-        if connus and not any(d.get("Connected") for d in appareils.values()):
-            log.info("tentative de reconnexion du telephone")
-            dbus.Interface(self.bus.get_object("org.bluez", connus[self.tour % len(connus)]),
-                           "org.bluez.Device1").ConnectProfile(
-                A2DP_SOURCE, reply_handler=lambda: None, timeout=30,
-                error_handler=lambda e: log.info("telephone absent (%s)", e.get_dbus_name()))
-            self.tour += 1
         return False
 
 

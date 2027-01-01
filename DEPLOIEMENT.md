@@ -78,6 +78,14 @@ Après une modification : `systemctl --user restart passerelle-sonos`.
 
 L'appairage se referme seul, au plus tard après 3 minutes. Relancer la commande pour chaque téléphone à ajouter. En cas de réinstallation, oublier d'abord l'ancien Pi sur le téléphone.
 
+**Facultatif : laisser les téléphones décider seuls de la connexion.** La passerelle n'appelle jamais un téléphone, mais BlueZ,
+le système Bluetooth du Pi, rappelle plusieurs fois un appareil perdu par manque de signal. Pour l'éviter, sauvegarder le fichier,
+mettre `ReconnectAttempts=0` dans sa section `[Policy]`, puis relancer le Bluetooth, ce qui déconnecte les téléphones :
+
+    sudo cp -p /etc/bluetooth/main.conf /etc/bluetooth/main.conf.avant-passerelle
+    sudo sed -i 's/^#\?ReconnectAttempts=.*/ReconnectAttempts=0/' /etc/bluetooth/main.conf
+    sudo systemctl restart bluetooth
+
 ## 6. Vérifier
 
     python3 essais/test_fausse_enceinte.py                    # logique, sans son

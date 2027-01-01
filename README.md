@@ -18,8 +18,7 @@ Le téléphone envoie le son au Pi en Bluetooth. Le Pi le transmet à la Play:3 
 - La pause coupe l'enceinte en 3 secondes environ.
 - Un changement de titre s'entend avec moins d'une seconde de retard, plus le délai Bluetooth (environ 4 secondes en MP3).
 - Si une autre app prend l'enceinte, la passerelle la laisse jusqu'à la prochaine lecture sur le téléphone.
-- Après une perte de signal Bluetooth en pleine lecture, le Pi rappelle le téléphone, mais Android laisse Deezer en pause : appuyer sur lecture.
-- Après une déconnexion volontaire, le Pi laisse le téléphone tranquille. Il le rappelle seulement à son propre démarrage.
+- La passerelle n'appelle jamais un téléphone : c'est toujours lui qui se connecte, aussi après un redémarrage du Pi.
 - Deux téléphones peuvent être connectés : le dernier qui lance la lecture prend l'enceinte et l'autre est mis en pause.
   Les boutons de volume suivent le téléphone qui joue. Changer de téléphone ne change pas le volume, le premier appui si.
 - La passerelle remplace la source en cours sur l'enceinte. Son volume ne change que par les boutons du téléphone.
@@ -77,5 +76,10 @@ Si l'enceinte se fige en WAV, la débrancher 10 secondes et passer en MP3.
     sh installer.sh --desinstaller
     bluetoothctl remove ADRESSE_DU_TELEPHONE     # adresse : bluetoothctl devices
     sudo rfkill block bluetooth                  # seulement si le Bluetooth ne sert à rien d'autre
+
+Si le rappel de BlueZ a été désactivé (étape facultative du tutoriel), remettre le réglage d'origine :
+
+    sudo sed -i 's/^ReconnectAttempts=0/#ReconnectAttempts=7/' /etc/bluetooth/main.conf
+    sudo systemctl restart bluetooth
 
 Supprimer ensuite ce dossier, et oublier le Pi sur le téléphone.
