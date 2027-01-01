@@ -17,6 +17,7 @@ class Objet:
     def watch_name_owner(self, *a): pass
     def GetManagedObjects(self): return objets
     def ConnectProfile(self, *a, **k): rappels.append(self.chemin)
+    Connect = ConnectProfile
     def Pause(self, **k):
         pauses.append(self.chemin.rsplit("/", 1)[0])
         if not refuse: objets[self.chemin]["org.bluez.MediaPlayer1"]["Status"] = "paused"
@@ -33,7 +34,7 @@ p.GLib.timeout_add_seconds = lambda d, f, *a: minuteurs.append((f, a)) or len(mi
 p.GLib.source_remove = lambda n: minuteurs.__setitem__(n - 1, None)
 
 def tel(d, etat="idle", statut="paused", volume=40):
-    objets[d] = {"org.bluez.Device1": {"Connected": True, "Paired": True, "Trusted": True, "UUIDs": [p.A2DP_SOURCE]}}
+    objets[d] = {"org.bluez.Device1": {"Connected": True, "Paired": True, "Trusted": True}}
     objets[d + "/fd1"] = {"org.bluez.MediaTransport1": {"Device": d, "State": etat, "Volume": volume}}
     objets[d + "/player0"] = {"org.bluez.MediaPlayer1": {"Device": d, "Status": statut}}
     b.evalue()
@@ -75,9 +76,8 @@ tel(B, "idle", "paused"); delai()
 ok("B s'arrete : A, qui joue encore, reprend sans voler une autre app", b.source == A and e.veut and e.prises == n)
 refuse = False
 tel(B, "active", "playing"); part(B); delai()
-ok("B part pendant qu'il joue : arret, aucun rappel tant que A est la", not e.veut and b.source is None and not b.plan)
-tel(A, "active", "playing"); minuteurs.clear(); b.decision = None; b.plan = []; part(A)
-ok("signal de A perdu, plus personne : on cherche A, pas B", len(b.plan) == 6 and [b.tente(*a) for f, a in minuteurs if f == b.tente] and set(rappels) == {A})
-rappels.clear(); [b.tente() for _ in range(4)]
-ok("demarrage du Pi : les deux telephones sont rappeles a tour de role", sorted(rappels) == [A, A, B, B])
+ok("B part pendant qu'il joue : arret", not e.veut and b.source is None)
+tel(A, "active", "playing"); part(A); delai()
+b.prepare(); [f(*a) for f, a in filter(None, list(minuteurs))]
+ok("signal perdu, puis BlueZ relance : le Pi n'appelle aucun telephone", not e.veut and not rappels)
 sys.exit(not bilan)
