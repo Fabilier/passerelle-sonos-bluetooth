@@ -29,7 +29,7 @@ Objectif : Deezer (Android) > Bluetooth A2DP > ce Pi > HTTP local > Play:3, tout
 ## Architecture
 - `passerelle.py` : service utilisateur systemd. BlueZ (D-Bus) > decision lecture/pause > commandes UPnP. Serveur HTTP en IPv4 locale, reponse 403 sauf a la Play:3.
 - `appairer.py` : ouvre l'appairage 3 min au plus. Retirer l'agent AVANT Pairable=false, sinon BlueZ rouvre.
-- `config/` : adresses, unite systemd, regles WirePlumber (Lua pour 0.4, `.conf` pour 0.5 et plus, ce dernier jamais essaye).
+- `config/` : adresses (modele : `passerelle.env.example`), unite systemd, regles WirePlumber (Lua pour 0.4, `.conf` pour 0.5 et plus, ce dernier jamais essaye).
 - `DEPLOIEMENT.md` : tutoriel d'installation sur un Pi vierge. `README.md` : usage, diagnostic, desinstallation.
 - `installer.sh [IP]` / `--desinstaller`. Cree `config/passerelle.env` s'il manque, ne le modifie jamais ensuite. Sans sudo, aucun paquet ajoute.
 - Depend de la session graphique ouverte automatiquement (PipeWire utilisateur).

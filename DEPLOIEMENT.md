@@ -66,6 +66,15 @@ S'il en trouve plusieurs, il les affiche : relancer avec la bonne adresse, par e
 
 Après une modification : `systemctl --user restart passerelle-sonos`.
 
+**Écrire ce fichier à la main** (facultatif, si la recherche ne trouve pas l'enceinte ou pour garder d'anciens réglages) :
+partir du modèle, y mettre les vraies adresses, puis lancer l'installateur, qui ne le modifiera pas.
+
+    cp config/passerelle.env.example config/passerelle.env
+    nano config/passerelle.env
+    sh installer.sh
+
+Garder les 6 réglages : s'il en manque un, le programme prend sa propre valeur, parfois différente de celle du modèle.
+
 **Réserver les deux adresses dans la box**, pour qu'elles ne changent pas. Ne jamais y ouvrir le port 8090 vers Internet.
 
 ## 5. Appairer le téléphone
@@ -105,6 +114,21 @@ Pendant la lecture, cette commande doit afficher `1.0` :
 ## Si l'enceinte se fige
 Signe : elle répond au ping, mais plus aux commandes. La débrancher 10 secondes, mettre `FORMAT=mp3` dans
 `config/passerelle.env`, puis relancer le service.
+
+## Si une adresse change
+`installer.sh` ne corrige pas un fichier existant. Modifier `SONOS_IP` ou `PI_IP` dans `config/passerelle.env`, puis :
+
+    systemctl --user restart passerelle-sonos
+
+Adresse actuelle du Pi : `hostname -I`. Enceintes trouvées sur le réseau : `python3 essais/trouver_sonos.py`.
+
+## Redéployer sur une carte SD ou un Pi neuf
+1. Si l'ancien Pi fonctionne encore, copier `config/passerelle.env` ailleurs : c'est le seul fichier utile absent du dépôt.
+2. Suivre les étapes 1 à 3.
+3. Remettre le fichier dans `config/` et vérifier les deux adresses. Sans copie, passer ce point : l'installateur en crée un.
+4. Suivre les étapes 4 à 6. Les appairages ne sont pas repris : oublier l'ancien Pi sur chaque téléphone, puis l'associer de nouveau.
+
+Ne pas laisser deux Pi piloter la même enceinte : sur l'ancien, lancer `sh installer.sh --desinstaller`.
 
 ## Mettre à jour
 

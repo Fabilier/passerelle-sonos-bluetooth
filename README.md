@@ -33,6 +33,15 @@ Voir le [tutoriel](DEPLOIEMENT.md). L'installation ne demande pas sudo et ne mod
 
 Le service s'exécute depuis ce dossier : relancer `sh installer.sh` s'il est déplacé.
 
+## Ajouter un téléphone
+
+    python3 appairer.py
+
+Puis suivre l'[étape 5 du tutoriel](DEPLOIEMENT.md#5-appairer-le-téléphone).
+
+## Réglages
+Ils sont tous dans `config/passerelle.env` : [rôle de chacun](DEPLOIEMENT.md#4-installer), [modèle](config/passerelle.env.example).
+
 ## Changer le plafond de volume
 Modifier `VOLUME_MAX` dans `config/passerelle.env`, puis relancer le service avec la commande ci-dessous. Plus bas = réglage plus fin.
 
@@ -55,10 +64,14 @@ Si l'enceinte se fige en WAV, la débrancher 10 secondes et passer en MP3.
 | Symptôme | À vérifier |
 |---|---|
 | Rien ne sort, journal vide | La sortie choisie sur le téléphone est bien le Pi |
-| « enceinte injoignable » sans fin | Adresse de la Play:3. Si elle répond au ping mais pas aux commandes, la débrancher 10 secondes |
+| « reseau pas encore pret » sans fin | L'adresse du Pi a changé : [la corriger](DEPLOIEMENT.md#si-une-adresse-change) |
+| « enceinte injoignable » sans fin | Adresse de la Play:3 : [la corriger](DEPLOIEMENT.md#si-une-adresse-change). Si elle répond au ping mais pas aux commandes, la débrancher 10 secondes |
 | Coupures | Lignes « qualite : … s de son perdu » dans le journal. Absentes : le problème est après le Pi (réseau ou enceinte) |
 | Son très faible | Les fichiers `51-passerelle-sonos` sont en place, et le contrôle de l'étape 6 du tutoriel |
 | Son sur aucune sortie, service arrêté | Normal : le son Bluetooth ne va jamais sur la prise casque du Pi |
+
+## Mise à jour et redéploiement
+Voir [Mettre à jour](DEPLOIEMENT.md#mettre-à-jour) et [Redéployer sur une carte SD ou un Pi neuf](DEPLOIEMENT.md#redéployer-sur-une-carte-sd-ou-un-pi-neuf).
 
 ## Limites connues
 - Jamais essayés : vraie perte de signal Bluetooth, plus de 3 h 20 de lecture d'affilée, WirePlumber 0.5 et plus, groupes d'enceintes.
