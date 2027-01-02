@@ -93,3 +93,6 @@ Si le rappel de BlueZ a été désactivé (étape facultative du tutoriel), reme
     sudo systemctl restart bluetooth
 
 Supprimer ensuite ce dossier, et oublier le Pi sur le téléphone.
+
+## Licence
+[MIT](LICENSE)
